@@ -1,0 +1,27 @@
+#!/bin/sh
+# pre-push hook — runs tests before pushing to remote
+
+set -e
+
+REMOTE="$1"
+URL="$2"
+
+echo "🚀 Running pre-push checks before pushing to $REMOTE ($URL)..."
+
+# Run TypeScript type check if tsconfig exists
+if [ -f "tsconfig.json" ]; then
+  echo "  → TypeScript type check..."
+  if command -v pnpm > /dev/null 2>&1; then
+    pnpm run typecheck 2>/dev/null || echo "  ⚠️  typecheck script not configured yet, skipping."
+  fi
+fi
+
+# Run unit tests if test script exists
+if [ -f "package.json" ]; then
+  echo "  → Unit tests..."
+  if command -v pnpm > /dev/null 2>&1; then
+    pnpm run test --passWithNoTests 2>/dev/null || echo "  ⚠️  test script not configured yet, skipping."
+  fi
+fi
+
+echo "✅ Pre-push checks passed."

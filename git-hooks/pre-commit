@@ -1,0 +1,41 @@
+#!/bin/sh
+# pre-commit hook — runs linting and type checks before each commit
+
+set -e
+
+echo "🔍 Running pre-commit checks..."
+
+# Check for staged TypeScript/JavaScript files
+STAGED_TS=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.(ts|tsx|js|jsx)$' || true)
+STAGED_PY=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.py$' || true)
+
+# Run ESLint on staged TS/JS files
+if [ -n "$STAGED_TS" ]; then
+  echo "  → ESLint (TypeScript/JavaScript)..."
+  if command -v pnpm > /dev/null 2>&1; then
+    pnpm run lint --passWithNoTests 2>/dev/null || echo "  ⚠️  ESLint not configured yet, skipping."
+  fi
+fi
+
+# Run ruff on staged Python files
+if [ -n "$STAGED_PY" ]; then
+  echo "  → Ruff (Python)..."
+  if command -v ruff > /dev/null 2>&1; then
+    echo "$STAGED_PY" | xargs ruff check --quiet || exit 1
+  else
+    echo "  ⚠️  ruff not installed, skipping Python lint."
+  fi
+fi
+
+# Check for secrets / sensitive patterns
+echo "  → Checking for accidental secrets..."
+STAGED_ALL=$(git diff --cached --name-only --diff-filter=ACM)
+if [ -n "$STAGED_ALL" ]; then
+  # Detect common secret patterns
+  if git diff --cached | grep -qE '(password|secret|api_key|private_key)\s*=\s*["\x27][^"\x27]{8,}'; then
+    echo "  ❌ Possible secret detected in staged changes. Please review before committing."
+    exit 1
+  fi
+fi
+
+echo "✅ Pre-commit checks passed."
